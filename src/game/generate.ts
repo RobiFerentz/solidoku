@@ -1,3 +1,4 @@
+import { gradePuzzle, Tier } from './grade';
 import { Difficulties, Difficulty, Game } from './types';
 
 // Counts solutions of a partially filled board by backtracking search,
@@ -79,6 +80,11 @@ function countSolutionsTo(board: number[][], limit = 2): number {
 const GRID_SIZE = 9;
 const br = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
+// Generation retries until a puzzle lands in the level's clue range and
+// needs exactly the level's solving techniques. If none does within this many
+// attempts, the closest candidate seen is used so generation always returns.
+const MAX_ATTEMPTS = 1000;
+
 function getNumberToRemove(difficulty: Difficulty): number {
   const { min, max } = Difficulties[difficulty];
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -93,28 +99,36 @@ function shuffle(input: number[]) {
   }
   return row;
 }
-// A rare full grid cannot be dug down to the difficulty's minimum while
-// staying unique; retry with a fresh grid rather than return an easier puzzle.
-const MAX_ATTEMPTS = 10;
+
+function generateSolution(): number[][] {
+  const board: number[][] = Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 0));
+  board[0] = shuffle(br);
+  // Solve the rest of the board using a backtracking algorithm
+  if (!solveSudoku(board)) {
+    throw new Error('Failed to generate a valid Sudoku board');
+  }
+  return board;
+}
+
+// How far a candidate is from the level's spec: 0 is a match. Missing the
+// tier window counts more than missing the clue range.
+function mismatch(removed: number, tier: Tier, difficulty: Difficulty): number {
+  const { min, max, minTier, maxTier } = Difficulties[difficulty];
+  const tierOff = Math.max(minTier - tier, tier - maxTier, 0);
+  const removedOff = Math.max(min - removed, removed - max, 0);
+  return tierOff * 100 + removedOff;
+}
 
 export function generateSudoku(difficulty: Difficulty): Game {
-  let best: { solution: number[][]; puzzle: number[][]; removed: number } | undefined;
+  let best: { solution: number[][]; puzzle: number[][]; score: number } | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const board: number[][] = Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 0)); // Create a 9x9 2D array filled with 0s
-    board[0] = shuffle(br);
-
-    // Solve the rest of the board using a backtracking algorithm
-    if (!solveSudoku(board)) {
-      throw new Error('Failed to generate a valid Sudoku board');
-    }
-
-    const solution = structuredClone(board);
-    // Remove numbers to create a puzzle
-    const removed = removeNumbers(board, getNumberToRemove(difficulty)); // Adjust the number of numbers removed to control difficulty
-    if (!best || removed > best.removed) best = { solution, puzzle: board, removed };
-    if (removed >= Difficulties[difficulty].min) break;
+    const solution = generateSolution();
+    const puzzle = structuredClone(solution);
+    const removed = removeNumbers(puzzle, getNumberToRemove(difficulty), Difficulties[difficulty].symmetric);
+    const score = mismatch(removed, gradePuzzle(puzzle), difficulty);
+    if (!best || score < best.score) best = { solution, puzzle, score };
+    if (score === 0) break;
   }
-
   const { solution, puzzle } = best!;
   return { solution, puzzle, difficulty, mistakes: 0, current: structuredClone(puzzle), elapsed: 0 };
 }
@@ -172,7 +186,7 @@ function isValidPlacement(board: number[][], row: number, col: number, num: numb
 
 // Returns how many cells were actually removed, which can fall short of
 // `numToRemove` when no further cell can go without losing uniqueness.
-function removeNumbers(board: number[][], numToRemove: number): number {
+function removeNumbers(board: number[][], numToRemove: number, symmetric: boolean): number {
   // Peel the puzzle down one uniquely-removable layer at a time: each pass
   // over the shuffled cell order digs every cell (paired with its 180°
   // rotation where possible) that can go while keeping a unique solution.
@@ -204,7 +218,7 @@ function removeNumbers(board: number[][], numToRemove: number): number {
       board[row][col] = 0;
       solverBoard[row][col] = 0;
       let partnerBackup = 0;
-      const allowPair = removed + 2 <= target;
+      const allowPair = symmetric && removed + 2 <= target;
       const hasPartner =
         allowPair && partnerIndex !== index && board[partnerRow][partnerCol] !== 0 && !skipped.has(partnerIndex);
       if (hasPartner) {
