@@ -65,11 +65,12 @@ export const NumberSquare = (props: NumberSquareProps) => {
     props.onSelected(props.coords);
   };
 
-  createEffect(() => {
-    if (props.isSelected) {
-      root?.focus();
+  createEffect(
+    () => props.isSelected,
+    (selected) => {
+      if (selected) root?.focus();
     }
-  });
+  );
 
   return (
     <div
@@ -78,14 +79,16 @@ export const NumberSquare = (props: NumberSquareProps) => {
       aria-rowindex={props.coords.y + 1}
       aria-colindex={props.coords.x + 1}
       aria-label={`Row ${props.coords.y + 1}, Column ${props.coords.x + 1}, ${props.value ? `value ${props.value}` : 'empty'}`}
-      tabIndex={props.tabIndex}
-      class={styles.square}
-      classList={{
-        [styles.selected]: props.isSelected,
-        [styles.mistake]: props.isMistake && !props.isFixed,
-        [styles.correct]: props.isCorrect && !props.isFixed,
-        [styles.weird]: props.coords.x % 3 === 0 && props.coords.y % 3 === 0,
-      }}
+      tabindex={props.tabIndex}
+      class={[
+        styles.square,
+        {
+          [styles.selected]: props.isSelected,
+          [styles.mistake]: props.isMistake && !props.isFixed,
+          [styles.correct]: props.isCorrect && !props.isFixed,
+          [styles.weird]: props.coords.x % 3 === 0 && props.coords.y % 3 === 0,
+        },
+      ]}
       onKeyDown={handleInput}
       onClick={handleClick}
     >

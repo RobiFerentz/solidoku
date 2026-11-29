@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
+import { flush } from 'solid-js';
 import { GameContainer } from './GameContainer';
 import { gameController } from './stores/GameStore';
 
@@ -50,6 +51,7 @@ describe('GameContainer with NumberPad', () => {
       const targetIndex = targetRow * 9 + targetCol;
       const squares = container.querySelectorAll<HTMLDivElement>('[role="gridcell"]');
       squares[targetIndex].click();
+      flush();
 
       // Click on digit 8 on NumberPad
       const padButtons = container.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button');

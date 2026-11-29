@@ -1,3 +1,4 @@
+import { flush } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { gameController } from './GameStore';
 
@@ -21,6 +22,7 @@ describe('GameStore', () => {
     gameController.createGame('Medium');
     const solution = gameController.solutionBoard;
     const loaded = gameController.loadGame();
+    flush();
     expect(loaded).toBe(true);
     expect(gameController.difficulty).toBe('Medium');
     expect(gameController.solutionBoard).toEqual(solution);
@@ -81,6 +83,7 @@ describe('GameStore', () => {
     gameController.saveGame();
     gameController.tickSecond();
     expect(gameController.loadGame()).toBe(true);
+    flush();
     expect(gameController.elapsedSeconds).toBe(2);
   });
 
@@ -90,6 +93,7 @@ describe('GameStore', () => {
     delete raw.elapsed;
     localStorage.setItem('game', btoa(JSON.stringify(raw)));
     expect(gameController.loadGame()).toBe(true);
+    flush();
     expect(gameController.elapsedSeconds).toBe(0);
   });
 
@@ -99,6 +103,7 @@ describe('GameStore', () => {
     raw.elapsed = bad;
     localStorage.setItem('game', btoa(JSON.stringify(raw)));
     expect(gameController.loadGame()).toBe(true);
+    flush();
     expect(gameController.elapsedSeconds).toBe(0);
     gameController.tickSecond();
     expect(gameController.elapsedSeconds).toBe(1);
@@ -110,6 +115,7 @@ describe('GameStore', () => {
     raw.elapsed = 1.9;
     localStorage.setItem('game', btoa(JSON.stringify(raw)));
     expect(gameController.loadGame()).toBe(true);
+    flush();
     expect(gameController.elapsedSeconds).toBe(1);
   });
 });

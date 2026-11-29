@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from 'solid-js/web';
+import { render } from '@solidjs/web';
+import { flush } from 'solid-js';
 
 function stubSystemTheme(initialDark: boolean) {
   vi.stubGlobal(
@@ -61,6 +62,7 @@ describe('Header theme switcher', () => {
     try {
       const toggle = themeToggle(container);
       toggle.click();
+      flush();
 
       expect(document.documentElement.dataset.theme).toBe('dark');
       expect(localStorage.getItem('theme')).toBe('dark');
@@ -75,7 +77,9 @@ describe('Header theme switcher', () => {
     const { container, dispose } = await mountHeader();
     try {
       themeToggle(container).click();
+      flush();
       themeToggle(container).click();
+      flush();
 
       expect(document.documentElement.dataset.theme).toBe('light');
       expect(localStorage.getItem('theme')).toBe('light');

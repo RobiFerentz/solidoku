@@ -1,4 +1,4 @@
-import { For, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
+import { For, createEffect, createSignal, onSettled } from 'solid-js';
 import { NumberSquare } from './NumberSquare';
 import { NumberPad } from './NumberPad';
 import styles from './GameContainer.module.css';
@@ -95,24 +95,26 @@ export const GameContainer = (props: GameContainerProps) => {
     if (!gameController.isSolved) start();
   };
 
-  onMount(() => {
+  onSettled(() => {
     if (!gameController.isSolved) start();
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', onFocus);
     window.addEventListener('blur', onBlur);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('blur', onBlur);
+      gameController.saveGame();
+    };
   });
 
-  createEffect(() => {
-    if (gameController.isSolved) stop();
-  });
-
-  onCleanup(() => {
-    stop();
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    window.removeEventListener('focus', onFocus);
-    window.removeEventListener('blur', onBlur);
-    gameController.saveGame();
-  });
+  createEffect(
+    () => gameController.isSolved,
+    (solved) => {
+      if (solved) stop();
+    }
+  );
 
   return (
     <>
@@ -122,20 +124,22 @@ export const GameContainer = (props: GameContainerProps) => {
         <span>Mistakes: {gameController.mistakes}</span>
       </div>
       <div class={styles.container} role="grid" aria-label="Sudoku board">
-        <For each={gameController.currentBoard}>
+        {/* The grid is positional: non-keyed For gives stable numeric indexes
+            and item accessors, so a cell keeps its element when its value changes. */}
+        <For each={gameController.currentBoard} keyed={false}>
           {(row, rowIndex) => (
-            <For each={row}>
+            <For each={row()} keyed={false}>
               {(item, colIndex) => (
                 <NumberSquare
-                  tabIndex={rowIndex() * gameController.currentBoard.length + (colIndex() + 1)}
-                  onGuess={handleGuess(rowIndex(), colIndex())}
-                  value={item}
-                  coords={{ x: colIndex(), y: rowIndex() }}
-                  isSelected={isSelected(colIndex(), rowIndex())}
+                  tabIndex={rowIndex * gameController.currentBoard.length + (colIndex + 1)}
+                  onGuess={handleGuess(rowIndex, colIndex)}
+                  value={item()}
+                  coords={{ x: colIndex, y: rowIndex }}
+                  isSelected={isSelected(colIndex, rowIndex)}
                   onSelected={handleSelect}
-                  isCorrect={gameController.isCorrectGuess(rowIndex(), colIndex(), item)}
-                  isMistake={gameController.isMistakenGuess(rowIndex(), colIndex(), item)}
-                  isFixed={gameController.isFixedValue(rowIndex(), colIndex())}
+                  isCorrect={gameController.isCorrectGuess(rowIndex, colIndex, item())}
+                  isMistake={gameController.isMistakenGuess(rowIndex, colIndex, item())}
+                  isFixed={gameController.isFixedValue(rowIndex, colIndex)}
                 />
               )}
             </For>

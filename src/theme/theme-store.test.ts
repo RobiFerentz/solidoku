@@ -1,3 +1,4 @@
+import { flush } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Listener = (event: MediaQueryListEvent) => void;
@@ -82,6 +83,7 @@ describe('theme store changes', () => {
     store.initTheme();
 
     store.setTheme('dark');
+    flush();
 
     expect(store.currentTheme()).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
@@ -95,10 +97,12 @@ describe('theme store changes', () => {
     store.initTheme();
 
     store.toggleTheme();
+    flush();
     expect(store.currentTheme()).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
 
     store.toggleTheme();
+    flush();
     expect(store.currentTheme()).toBe('light');
     expect(localStorage.getItem('theme')).toBe('light');
   });
@@ -109,10 +113,12 @@ describe('theme store changes', () => {
     store.initTheme();
 
     system.emit(true);
+    flush();
     expect(store.currentTheme()).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
 
     system.emit(false);
+    flush();
     expect(store.currentTheme()).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
   });
@@ -124,6 +130,7 @@ describe('theme store changes', () => {
     store.setTheme('light');
 
     system.emit(true);
+    flush();
 
     expect(store.currentTheme()).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
