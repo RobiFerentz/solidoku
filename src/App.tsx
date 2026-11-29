@@ -1,4 +1,4 @@
-import { createSignal, type Component, Show, onMount, onCleanup } from 'solid-js';
+import { createSignal, type Component, Show, onSettled } from 'solid-js';
 import { GameContainer } from './GameContainer';
 import { GameMenu } from './GameMenu';
 import { gameController } from './stores/GameStore';
@@ -16,9 +16,10 @@ const App: Component = () => {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     setHasPreviousGame(gameController.loadGame());
     window.addEventListener('storage', handleStorageEvent);
+    return () => window.removeEventListener('storage', handleStorageEvent);
   });
 
   const handleGameSolved = () => {
@@ -30,10 +31,6 @@ const App: Component = () => {
     setShowGame(false);
     setHasPreviousGame(gameController.loadGame());
   };
-
-  onCleanup(() => {
-    window.removeEventListener('storage', handleStorageEvent);
-  });
 
   return (
     <>

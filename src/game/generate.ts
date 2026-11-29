@@ -7,7 +7,8 @@ function countSolutionsTo(board: number[][], limit = 2): number {
   const rows = new Array<number>(GRID_SIZE).fill(0);
   const cols = new Array<number>(GRID_SIZE).fill(0);
   const boxes = new Array<number>(GRID_SIZE).fill(0);
-  const full = (1 << (GRID_SIZE + 1)) - 2;
+  // Digits 1..9 occupy bits 0..8 (see `bit`), so the full mask is 0b111111111.
+  const full = (1 << GRID_SIZE) - 1;
   const bit = (num: number): number => 1 << (num - 1);
   for (let row = 0; row < GRID_SIZE; row++) {
     for (let col = 0; col < GRID_SIZE; col++) {
@@ -92,20 +93,30 @@ function shuffle(input: number[]) {
   }
   return row;
 }
-export function generateSudoku(difficulty: Difficulty): Game {
-  const board: number[][] = Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 0)); // Create a 9x9 2D array filled with 0s
-  board[0] = shuffle(br);
+// A rare full grid cannot be dug down to the difficulty's minimum while
+// staying unique; retry with a fresh grid rather than return an easier puzzle.
+const MAX_ATTEMPTS = 10;
 
-  // Solve the rest of the board using a backtracking algorithm
-  if (!solveSudoku(board)) {
-    throw new Error('Failed to generate a valid Sudoku board');
+export function generateSudoku(difficulty: Difficulty): Game {
+  let best: { solution: number[][]; puzzle: number[][]; removed: number } | undefined;
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const board: number[][] = Array.from({ length: GRID_SIZE }, () => Array.from({ length: GRID_SIZE }, () => 0)); // Create a 9x9 2D array filled with 0s
+    board[0] = shuffle(br);
+
+    // Solve the rest of the board using a backtracking algorithm
+    if (!solveSudoku(board)) {
+      throw new Error('Failed to generate a valid Sudoku board');
+    }
+
+    const solution = structuredClone(board);
+    // Remove numbers to create a puzzle
+    const removed = removeNumbers(board, getNumberToRemove(difficulty)); // Adjust the number of numbers removed to control difficulty
+    if (!best || removed > best.removed) best = { solution, puzzle: board, removed };
+    if (removed >= Difficulties[difficulty].min) break;
   }
 
-  const solution = structuredClone(board);
-  // Remove numbers to create a puzzle
-  removeNumbers(board, getNumberToRemove(difficulty)); // Adjust the number of numbers removed to control difficulty
-
-  return { solution, puzzle: board, difficulty, mistakes: 0, current: structuredClone(board), elapsed: 0 };
+  const { solution, puzzle } = best!;
+  return { solution, puzzle, difficulty, mistakes: 0, current: structuredClone(puzzle), elapsed: 0 };
 }
 
 function solveSudoku(board: number[][]): boolean {
@@ -159,7 +170,9 @@ function isValidPlacement(board: number[][], row: number, col: number, num: numb
   return true;
 }
 
-function removeNumbers(board: number[][], numToRemove: number): void {
+// Returns how many cells were actually removed, which can fall short of
+// `numToRemove` when no further cell can go without losing uniqueness.
+function removeNumbers(board: number[][], numToRemove: number): number {
   // Peel the puzzle down one uniquely-removable layer at a time: each pass
   // over the shuffled cell order digs every cell (paired with its 180°
   // rotation where possible) that can go while keeping a unique solution.
@@ -216,4 +229,5 @@ function removeNumbers(board: number[][], numToRemove: number): void {
       skipped.add(index);
     }
   }
+  return removed;
 }

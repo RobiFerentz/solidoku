@@ -22,11 +22,17 @@ const [theme, setThemeSignal] = createSignal<Theme>(
   resolveTheme(readStoredTheme(localStorage), readSystemTheme(browserMatchMedia()))
 );
 
+// The theme most recently applied to the document. Unlike the signal, which
+// commits on the next microtask, this updates synchronously, so toggleTheme
+// stays correct when called twice in one tick.
+let appliedTheme: Theme = theme();
+
 export function currentTheme(): Theme {
   return theme();
 }
 
 export function applyTheme(next: Theme): void {
+  appliedTheme = next;
   document.documentElement.dataset.theme = next;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[next]);
 }
@@ -38,7 +44,7 @@ export function setTheme(next: Theme): void {
 }
 
 export function toggleTheme(): void {
-  setTheme(nextTheme(theme()));
+  setTheme(nextTheme(appliedTheme));
 }
 
 /**

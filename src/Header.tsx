@@ -46,7 +46,7 @@ export const Header = (props: HeaderProps) => {
     <header class={styles.header}>
       <div class={styles.spacer}>
         <Show when={props.showBackButton}>
-          <button tabIndex={0} type="button" title="back to main menu" onClick={props.onBack}>
+          <button tabindex={0} type="button" title="back to main menu" onClick={props.onBack}>
             ◀
           </button>
         </Show>

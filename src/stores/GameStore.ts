@@ -1,8 +1,18 @@
-import { createStore, reconcile } from 'solid-js/store';
+import { createSignal, createStore, flush, reconcile, snapshot } from 'solid-js';
 import { generateSudoku } from '../game/generate';
 import { Difficulty, Game } from '../game/types';
-import { createSignal } from 'solid-js';
 import { isSolvedBoard } from '../game/win-check';
+
+// Solid 2 queues writes until the next microtask. GameController is an
+// imperative API whose callers (and saveGame) read state straight after
+// writing it, so its mutators flush to commit synchronously.
+//
+// loadGame is the exception and must stay that way: App calls it from
+// onSettled, where flush() throws and halts the whole reactive system
+// (App.test.tsx covers this). Its other callers, App's storage and back
+// handlers, only read the loaded state reactively, so the queued commit is
+// enough. For the same reason, never call the flushing mutators from
+// onSettled or an effect.
 
 const [puzzle, setPuzzle] = createStore<number[][]>([]);
 const [solution, setSolution] = createStore<number[][]>([]);
@@ -13,9 +23,10 @@ const [elapsed, setElapsed] = createSignal<number>(0);
 
 class GameController {
   private storeGame(game: Game) {
-    setSolution(reconcile(game.solution));
-    setPuzzle(reconcile(game.puzzle));
-    setCurrent(reconcile(game.current));
+    // Boards have no ids, so match cells by position.
+    setSolution(reconcile(game.solution, null));
+    setPuzzle(reconcile(game.puzzle, null));
+    setCurrent(reconcile(game.current, null));
     setDifficulty(game.difficulty);
     setMistakes(game.mistakes);
     const e = (game as { elapsed?: unknown }).elapsed;
@@ -24,6 +35,7 @@ class GameController {
   createGame(difficulty: Difficulty): void {
     const game = generateSudoku(difficulty);
     this.storeGame(game);
+    flush();
     this.saveGame();
   }
 
@@ -52,11 +64,13 @@ class GameController {
   }
 
   tickSecond(): void {
-    setElapsed(this.elapsedSeconds + 1);
+    setElapsed((seconds) => seconds + 1);
+    flush();
   }
 
   incrementMistakes(): void {
-    setMistakes(this.mistakes + 1);
+    setMistakes((count) => count + 1);
+    flush();
   }
 
   get isSolved(): boolean {
@@ -64,17 +78,34 @@ class GameController {
   }
 
   setCurrentBoardValue(row: number, col: number, value: number): void {
-    setCurrent(row, col, value);
+    setCurrent((board) => {
+      board[row][col] = value;
+    });
+    flush();
   }
 
   saveGame(): void {
     if (!this.currentBoard.length) return;
     localStorage.setItem(
       'game',
-      btoa(JSON.stringify({ solution, puzzle, current, difficulty: difficulty(), mistakes: mistakes(), elapsed: elapsed() }))
+      btoa(
+        JSON.stringify({
+          solution: snapshot(solution),
+          puzzle: snapshot(puzzle),
+          current: snapshot(current),
+          difficulty: difficulty(),
+          mistakes: mistakes(),
+          elapsed: elapsed(),
+        })
+      )
     );
   }
 
+  /**
+   * Loads the saved game, returning whether one was found. The loaded state
+   * commits on the next flush; do not add flush() here (see the note at the
+   * top of this file).
+   */
   loadGame(): boolean {
     const raw = localStorage.getItem('game');
     if (!raw) return false;
@@ -111,6 +142,7 @@ class GameController {
       mistakes: 0,
       elapsed: 0,
     });
+    flush();
   }
 
   isCorrectGuess(row: number, col: number, value: number): boolean {
