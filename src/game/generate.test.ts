@@ -34,6 +34,29 @@ describe('generateSudoku', () => {
     }
   });
 
+  it('removes at least the configured minimum for each difficulty', () => {
+    for (const difficulty of levels) {
+      for (let i = 0; i < 20; i++) {
+        const game = generateSudoku(difficulty);
+        const removed = 81 - countClues(game.puzzle);
+        expect(removed).toBeGreaterThanOrEqual(Difficulties[difficulty].min);
+      }
+    }
+  });
+
+  it('can empty cells holding every digit, including 1', () => {
+    const emptied = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      const game = generateSudoku('Medium');
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          if (game.puzzle[row][col] === 0) emptied.add(game.solution[row][col]);
+        }
+      }
+    }
+    expect([...emptied].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
   it('produces puzzles whose clue counts overlap the historical ranges', () => {
     // The generator digs uniquely-removable cells up to the target, so the
     // observed removal range should at least touch the configured maximum.
