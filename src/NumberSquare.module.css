@@ -28,6 +28,14 @@
   }
 }
 
+.peer {
+  background-color: var(--peer);
+}
+
+.sameValue {
+  background-color: var(--same-value);
+}
+
 .selected {
   outline: none;
   background-color: var(--selected);

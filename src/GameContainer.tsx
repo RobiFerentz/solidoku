@@ -5,6 +5,7 @@ import styles from './GameContainer.module.css';
 import { gameController } from './stores/GameStore';
 import { WinModal } from './WinModal';
 import { formatTime } from './game/format-time';
+import { getHighlight } from './game/highlight';
 
 type GameContainerProps = {
   onGameSolved: () => void;
@@ -54,12 +55,22 @@ export const GameContainer = (props: GameContainerProps) => {
     if (y < 0) y = board.length - 1;
     if (x >= board[0].length) x = 0;
     if (y >= board.length) y = 0;
+    const sel = selected();
+    if (sel?.x === x && sel?.y === y) return;
     setSelected({ x, y });
   };
 
   const isSelected = (x: number, y: number) => {
     return selected()?.x === x && selected()?.y === y;
   };
+
+  // A clue, or a square the player has filled in correctly.
+  const isKnownValue = (row: number, col: number) =>
+    gameController.isFixedValue(row, col) ||
+    gameController.isCorrectGuess(row, col, gameController.currentBoard[row][col]);
+
+  const highlightOf = (x: number, y: number) =>
+    getHighlight(selected(), { x, y }, gameController.currentBoard, isKnownValue);
 
   let timer: ReturnType<typeof setInterval> | undefined;
   const stop = () => {
@@ -136,6 +147,7 @@ export const GameContainer = (props: GameContainerProps) => {
                   value={item()}
                   coords={{ x: colIndex, y: rowIndex }}
                   isSelected={isSelected(colIndex, rowIndex)}
+                  highlight={highlightOf(colIndex, rowIndex)}
                   onSelected={handleSelect}
                   isCorrect={gameController.isCorrectGuess(rowIndex, colIndex, item())}
                   isMistake={gameController.isMistakenGuess(rowIndex, colIndex, item())}
