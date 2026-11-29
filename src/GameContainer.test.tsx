@@ -144,4 +144,61 @@ describe('GameContainer with NumberPad', () => {
       vi.useRealTimers();
     }
   });
+
+  it('highlights peers and same-value squares around the selection', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(() => <GameContainer onGameSolved={() => {}} />, container);
+
+    try {
+      // Select a clue cell.
+      let row = -1;
+      let col = -1;
+      for (let i = 0; i < 81 && row === -1; i++) {
+        if (gameController.isFixedValue(Math.floor(i / 9), i % 9)) {
+          row = Math.floor(i / 9);
+          col = i % 9;
+        }
+      }
+      const value = gameController.currentBoard[row][col];
+      const squares = container.querySelectorAll<HTMLDivElement>('[role="gridcell"]');
+      squares[row * 9 + col].click();
+      flush();
+
+      expect(squares[row * 9 + col].className).toMatch(/selected/);
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (r === row && c === col) continue;
+          const cls = squares[r * 9 + c].className;
+          const same = gameController.isFixedValue(r, c) && gameController.currentBoard[r][c] === value;
+          const peer =
+            r === row ||
+            c === col ||
+            (Math.floor(r / 3) === Math.floor(row / 3) && Math.floor(c / 3) === Math.floor(col / 3));
+          expect(/sameValue/.test(cls), `cell ${r},${c} sameValue`).toBe(same);
+          expect(/peer/.test(cls), `cell ${r},${c} peer`).toBe(peer && !same);
+        }
+      }
+    } finally {
+      dispose();
+      container.remove();
+    }
+  });
+
+  it('selects a square when it receives keyboard focus', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(() => <GameContainer onGameSolved={() => {}} />, container);
+
+    try {
+      const squares = container.querySelectorAll<HTMLDivElement>('[role="gridcell"]');
+      squares[40].focus();
+      flush();
+      expect(squares[40].className).toMatch(/selected/);
+      expect(squares[36].className).toMatch(/peer|sameValue/);
+    } finally {
+      dispose();
+      container.remove();
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import { createEffect } from 'solid-js';
 import styles from './NumberSquare.module.css';
+import type { Highlight } from './game/highlight';
 
 type Coords = {
   x: number;
@@ -11,6 +12,7 @@ type NumberSquareProps = {
   tabIndex: number;
   coords: Coords;
   isSelected: boolean;
+  highlight?: Highlight;
   isCorrect: boolean;
   isMistake: boolean;
   isFixed: boolean;
@@ -65,6 +67,11 @@ export const NumberSquare = (props: NumberSquareProps) => {
     props.onSelected(props.coords);
   };
 
+  // Keyboard focus (e.g. Tab) selects the square too, so highlights follow focus.
+  const handleFocus = () => {
+    if (!props.isSelected) props.onSelected(props.coords);
+  };
+
   createEffect(
     () => props.isSelected,
     (selected) => {
@@ -84,6 +91,8 @@ export const NumberSquare = (props: NumberSquareProps) => {
         styles.square,
         {
           [styles.selected]: props.isSelected,
+          [styles.sameValue]: !props.isSelected && props.highlight === 'same',
+          [styles.peer]: !props.isSelected && props.highlight === 'peer',
           [styles.mistake]: props.isMistake && !props.isFixed,
           [styles.correct]: props.isCorrect && !props.isFixed,
           [styles.weird]: props.coords.x % 3 === 0 && props.coords.y % 3 === 0,
@@ -91,6 +100,7 @@ export const NumberSquare = (props: NumberSquareProps) => {
       ]}
       onKeyDown={handleInput}
       onClick={handleClick}
+      onFocus={handleFocus}
     >
       <div>{props.value || ''}</div>
     </div>
