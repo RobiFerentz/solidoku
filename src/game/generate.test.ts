@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateSudoku } from './generate';
+import { gradePuzzle } from './grade';
 import { countClues, countSolutions, isValidSolution } from './test-utils';
 import { Difficulties, Difficulty } from './types';
 
@@ -55,6 +56,29 @@ describe('generateSudoku', () => {
       }
     }
     expect([...emptied].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
+  it.each(levels)('produces %s puzzles in the clue range and technique tier', (difficulty) => {
+    const { min, max, minTier, maxTier } = Difficulties[difficulty];
+    for (let i = 0; i < 5; i++) {
+      const { puzzle } = generateSudoku(difficulty);
+      const removed = 81 - countClues(puzzle);
+      expect(removed).toBeGreaterThanOrEqual(min);
+      expect(removed).toBeLessThanOrEqual(max);
+      const tier = gradePuzzle(puzzle);
+      expect(tier).toBeGreaterThanOrEqual(minTier);
+      expect(tier).toBeLessThanOrEqual(maxTier);
+    }
+  });
+
+  it('gives each harder level fewer clues and no easier techniques', () => {
+    for (let i = 1; i < levels.length; i++) {
+      const easier = Difficulties[levels[i - 1]];
+      const harder = Difficulties[levels[i]];
+      expect(harder.min).toBeGreaterThanOrEqual(easier.max);
+      expect(harder.minTier).toBeGreaterThanOrEqual(easier.minTier);
+      expect(harder.maxTier).toBeGreaterThanOrEqual(easier.maxTier);
+    }
   });
 
   it('produces puzzles whose clue counts overlap the historical ranges', () => {
