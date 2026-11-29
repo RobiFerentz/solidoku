@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@solidjs/web';
-import { flush } from 'solid-js';
 
 function stubSystemTheme(initialDark: boolean) {
   vi.stubGlobal(
@@ -14,7 +12,13 @@ function stubSystemTheme(initialDark: boolean) {
   );
 }
 
+// vi.resetModules() runs before each test, so load Solid together with the
+// modules under test: a static import would be a different instance, and
+// its render() root would not dispatch the re-imported Header's delegated
+// events, nor would its flush() commit that Header's writes.
 async function mountHeader(showBackButton = false) {
+  const { render } = await import('@solidjs/web');
+  const { flush } = await import('solid-js');
   const { initTheme } = await import('./theme/theme-store');
   initTheme();
   const { Header } = await import('./Header');
@@ -23,6 +27,7 @@ async function mountHeader(showBackButton = false) {
   const dispose = render(() => <Header onBack={() => {}} showBackButton={showBackButton} />, container);
   return {
     container,
+    flush,
     dispose: () => {
       dispose();
       container.remove();
@@ -58,7 +63,7 @@ describe('Header theme switcher', () => {
 
   it('switches the document to the dark theme when clicked', async () => {
     stubSystemTheme(false);
-    const { container, dispose } = await mountHeader();
+    const { container, flush, dispose } = await mountHeader();
     try {
       const toggle = themeToggle(container);
       toggle.click();
@@ -74,7 +79,7 @@ describe('Header theme switcher', () => {
 
   it('switches back to the light theme on a second click', async () => {
     stubSystemTheme(false);
-    const { container, dispose } = await mountHeader();
+    const { container, flush, dispose } = await mountHeader();
     try {
       themeToggle(container).click();
       flush();

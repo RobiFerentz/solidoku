@@ -59,8 +59,15 @@ describe('GameContainer with NumberPad', () => {
       expect(btn8).toBeTruthy();
       btn8?.click();
 
-      // Verify board value updated
+      // Verify board value updated, in the store and in the same cell element
       expect(gameController.currentBoard[targetRow][targetCol]).toBe(8);
+      const cell = container.querySelectorAll<HTMLDivElement>('[role="gridcell"]')[targetIndex];
+      expect(cell).toBe(squares[targetIndex]);
+      expect(cell.textContent).toBe('8');
+      expect(cell.getAttribute('aria-label')).toBe(`Row ${targetRow + 1}, Column ${targetCol + 1}, value 8`);
+      const isRight = gameController.solutionBoard[targetRow][targetCol] === 8;
+      expect(cell.className).toMatch(isRight ? /correct/ : /mistake/);
+      expect(container.querySelector('[class*="info"]')!.textContent).toContain(`Mistakes: ${isRight ? 0 : 1}`);
 
       // Click Erase button on NumberPad
       const eraseBtn = Array.from(padButtons).find((b) => b.getAttribute('aria-label') === 'Erase');
@@ -69,6 +76,8 @@ describe('GameContainer with NumberPad', () => {
 
       // Verify cell cleared
       expect(gameController.currentBoard[targetRow][targetCol]).toBe(0);
+      expect(cell.textContent).toBe('');
+      expect(cell.className).not.toMatch(/correct|mistake/);
     } finally {
       dispose();
       container.remove();

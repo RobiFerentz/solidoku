@@ -5,8 +5,14 @@ import { isSolvedBoard } from '../game/win-check';
 
 // Solid 2 queues writes until the next microtask. GameController is an
 // imperative API whose callers (and saveGame) read state straight after
-// writing it, so its mutators flush to commit synchronously. loadGame is the
-// exception: App calls it from onSettled, where flush() is a no-op.
+// writing it, so its mutators flush to commit synchronously.
+//
+// loadGame is the exception and must stay that way: App calls it from
+// onSettled, where flush() throws and halts the whole reactive system
+// (App.test.tsx covers this). Its other callers, App's storage and back
+// handlers, only read the loaded state reactively, so the queued commit is
+// enough. For the same reason, never call the flushing mutators from
+// onSettled or an effect.
 
 const [puzzle, setPuzzle] = createStore<number[][]>([]);
 const [solution, setSolution] = createStore<number[][]>([]);
@@ -97,7 +103,8 @@ class GameController {
 
   /**
    * Loads the saved game, returning whether one was found. The loaded state
-   * commits on the next flush (see the note at the top of this file).
+   * commits on the next flush; do not add flush() here (see the note at the
+   * top of this file).
    */
   loadGame(): boolean {
     const raw = localStorage.getItem('game');

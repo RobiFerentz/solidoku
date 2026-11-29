@@ -1,4 +1,3 @@
-import { flush } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Listener = (event: MediaQueryListEvent) => void;
@@ -28,8 +27,11 @@ function themeColorMeta(): string | null {
   return document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null;
 }
 
+// vi.resetModules() runs before each test, so take flush from the same
+// solid-js instance the freshly imported store uses.
 async function loadStore() {
-  return import('./theme-store');
+  const { flush } = await import('solid-js');
+  return { ...(await import('./theme-store')), flush };
 }
 
 beforeEach(() => {
@@ -83,7 +85,7 @@ describe('theme store changes', () => {
     store.initTheme();
 
     store.setTheme('dark');
-    flush();
+    store.flush();
 
     expect(store.currentTheme()).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
@@ -97,14 +99,28 @@ describe('theme store changes', () => {
     store.initTheme();
 
     store.toggleTheme();
-    flush();
+    store.flush();
     expect(store.currentTheme()).toBe('dark');
     expect(localStorage.getItem('theme')).toBe('dark');
 
     store.toggleTheme();
-    flush();
+    store.flush();
     expect(store.currentTheme()).toBe('light');
     expect(localStorage.getItem('theme')).toBe('light');
+  });
+
+  it('toggles back when called twice before the update commits', async () => {
+    stubSystemTheme(false);
+    const store = await loadStore();
+    store.initTheme();
+
+    store.toggleTheme();
+    store.toggleTheme();
+    store.flush();
+
+    expect(store.currentTheme()).toBe('light');
+    expect(localStorage.getItem('theme')).toBe('light');
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 
   it('follows OS changes while the player has not chosen a theme', async () => {
@@ -113,12 +129,12 @@ describe('theme store changes', () => {
     store.initTheme();
 
     system.emit(true);
-    flush();
+    store.flush();
     expect(store.currentTheme()).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
 
     system.emit(false);
-    flush();
+    store.flush();
     expect(store.currentTheme()).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
   });
@@ -130,7 +146,7 @@ describe('theme store changes', () => {
     store.setTheme('light');
 
     system.emit(true);
-    flush();
+    store.flush();
 
     expect(store.currentTheme()).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
